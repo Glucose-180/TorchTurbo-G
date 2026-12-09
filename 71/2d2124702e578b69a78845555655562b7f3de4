@@ -1,0 +1,16 @@
+src/torchturbo/engine/backends/fsdp2/backend.py
+  h_d331cfe5de25fa 178-179
+src/torchturbo/parallel/fsdp.py
+  h_d331cfe5de25fa 15,205
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "712d2124702e578b69a78845555655562b7f3de4",
+  "prompts": {},
+  "humans": {
+    "h_d331cfe5de25fa": {
+      "author": "Glucose-180 <Glucose180@163.com>"
+    }
+  }
+}
