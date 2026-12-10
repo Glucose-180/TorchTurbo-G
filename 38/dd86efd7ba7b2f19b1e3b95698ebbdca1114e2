@@ -1,0 +1,25 @@
+src/torchturbo/engine/backends/fsdp2/backend.py
+  s_2303fb186a3407::t_89cc025d01d456 511-513,556-563
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "38dd86efd7ba7b2f19b1e3b95698ebbdca1114e2",
+  "prompts": {},
+  "sessions": {
+    "s_2303fb186a3407": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1be33-61e9-7a51-8b79-fc53aa01fc95",
+        "model": "glm-5.4"
+      },
+      "human_author": "Glucose-180 <Glucose180@163.com>"
+    }
+  },
+  "trace_turns": {
+    "t_265e798c262cd7": 38,
+    "t_82b88c23687e93": 37,
+    "t_89cc025d01d456": 37,
+    "t_e0907b585e44f6": 39
+  }
+}
