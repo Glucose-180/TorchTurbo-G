@@ -1,0 +1,48 @@
+tests/engine/backends/fsdp2/test_backend_plan.py
+  s_2303fb186a3407::t_5e47b7d6ef4447 92,97,102-106,111,152-153,156,159,168-177,206,227,235-237,1023,1074,1124,1152,1173
+src/torchturbo/engine/backends/base.py
+  s_2303fb186a3407::t_cd1d0cb55104a7 133,138,143-145,147,152,154,157-177
+src/torchturbo/engine/backends/fsdp2/backend.py
+  s_2303fb186a3407::t_97a310477f3dc0 4,43,357,386-387,390,392,394-399,404,412-413,418-422,424-425,429-430,436-440,471,500,505-507,518-521,526-527,544,546-564,568,577,602
+src/torchturbo/engine/core.py
+  s_2303fb186a3407::t_66c9bae5a3e08c 339-344,348,350,354-362,769,779-780,783
+src/torchturbo/parallel/fsdp.py
+  s_2303fb186a3407::t_e03ad1999a9ca1 6,14,17,187-188,191,194-234,237-310,313-317,319-325
+tests/engine/backends/fsdp2/test_input_preparation.py
+  s_2303fb186a3407::t_151c15e059f785 181-182
+tests/engine/test_core.py
+  s_2303fb186a3407::t_fd13bc58b85167 170-171,174-176,406,442-445,495,532,551,975,1102,1112
+tests/engine/test_engine_config_loading.py
+  s_2303fb186a3407::t_86af28f4760afb 94,100-109,1113-1115,1120,1143-1145,1148,1189,1191,1231-1232,1255-1257,1260-1261,1280-1282,1287-1288
+tests/engine/test_qk_clip_distributed.py
+  s_2303fb186a3407::t_33bdbb77287a9b 801
+tests/models/bailing_moe_v3_vl/test_model.py
+  s_2303fb186a3407::t_28b62ded7fc922 258
+tests/models/moonep_training_reference.py
+  s_2303fb186a3407::t_324f13ce4aac50 48
+tests/models/qwen3_5/test_vision_balance.py
+  s_2303fb186a3407::t_adb7deb3843bf1 23-27,65-68
+tests/models/qwen4_exp/test_parallel_plan.py
+  s_2303fb186a3407::t_528467e78b7d05 44
+tests/parallel/test_fsdp_plan.py
+  s_2303fb186a3407::t_267b55a4d8334c 106-115,119,126,130,135,140,146,154-155,159,163,165,192-193
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "526bb3b69ac3e9618498fa4d0aae54b2fbdba47d",
+  "prompts": {},
+  "sessions": {
+    "s_2303fb186a3407": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1be33-61e9-7a51-8b79-fc53aa01fc95",
+        "model": "glm-5.4"
+      },
+      "human_author": "Glucose-180 <Glucose180@163.com>"
+    }
+  },
+  "trace_turns": {
+    "t_5e47b7d6ef4447": 51
+  }
+}
