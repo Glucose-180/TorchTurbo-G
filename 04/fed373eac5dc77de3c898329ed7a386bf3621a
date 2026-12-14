@@ -1,0 +1,26 @@
+src/torchturbo/engine/backends/fsdp2/backend.py
+  s_2303fb186a3407::t_6b2e110f47769f 44,466,470-471
+src/torchturbo/parallel/fsdp.py
+  s_2303fb186a3407::t_e03ad1999a9ca1 125-131,249,258-266,268-304,306-313,315-330
+  s_2303fb186a3407::t_624f5bd2a38415 237-245,248
+  s_2303fb186a3407::t_1754ca5940bc45 116-124,132-133
+tests/engine/backends/fsdp2/test_backend_plan.py
+  s_2303fb186a3407::t_5e47b7d6ef4447 206
+  s_2303fb186a3407::t_36550f3a07c4df 219
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "04fed373eac5dc77de3c898329ed7a386bf3621a",
+  "prompts": {},
+  "sessions": {
+    "s_2303fb186a3407": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1be33-61e9-7a51-8b79-fc53aa01fc95",
+        "model": "glm-5.4"
+      },
+      "human_author": "Glucose-180 <Glucose180@163.com>"
+    }
+  }
+}
