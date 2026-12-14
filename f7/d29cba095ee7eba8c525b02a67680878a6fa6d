@@ -1,0 +1,21 @@
+src/torchturbo/engine/backends/fsdp2/backend.py
+  s_2303fb186a3407::t_6b2e110f47769f 44,466,470-471
+src/torchturbo/parallel/fsdp.py
+  s_2303fb186a3407::t_624f5bd2a38415 219-227,230-232
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f7d29cba095ee7eba8c525b02a67680878a6fa6d",
+  "prompts": {},
+  "sessions": {
+    "s_2303fb186a3407": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1be33-61e9-7a51-8b79-fc53aa01fc95",
+        "model": "glm-5.4"
+      },
+      "human_author": "Glucose-180 <Glucose180@163.com>"
+    }
+  }
+}
