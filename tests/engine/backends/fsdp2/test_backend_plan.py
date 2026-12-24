@@ -63,6 +63,7 @@ def make_backend(*, mtp_enabled=False):
         mtp=types.SimpleNamespace(enabled=mtp_enabled),
         loss_chunk=types.SimpleNamespace(enabled=False),
     )
+    backend._world_mesh = None
     return backend
 
 
@@ -248,6 +249,7 @@ def test_setup_and_apply_run_on_parallelized_before_activation_checkpointing():
 
 def test_cpu_offload_grad_norm_counts_replicated_grad_once(monkeypatch):
     backend = FSDP2Backend.__new__(FSDP2Backend)
+    backend._world_mesh = None
     backend._device_runtime = types.SimpleNamespace(
         device=torch.device("cpu"), synchronize=lambda: None
     )

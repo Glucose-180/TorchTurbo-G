@@ -926,6 +926,42 @@ def test_config_example_loads():
     assert cfg.optimizer.name == "muon"
 
 
+def test_hsdp_shard_size_file_env_and_cli_layers(monkeypatch, tmp_path):
+    path = _write(
+        tmp_path,
+        "hsdp.yaml",
+        _engine_config("backend_config:\n  hsdp_shard_size: 4\n"),
+    )
+
+    from_file = _build_from_argv(["--tt_config", path])
+    assert from_file.backend_config.hsdp_shard_size == 4
+    assert _build_from_argv([]).backend_config.hsdp_shard_size is None
+
+    # Precedence: env < file < explicit CLI flag.
+    monkeypatch.setenv("TORCH_TURBO_HSDP_SHARD_SIZE", "8")
+    assert _build_from_argv([]).backend_config.hsdp_shard_size == 8
+    assert _build_from_argv(["--tt_config", path]).backend_config.hsdp_shard_size == 4
+
+    from_cli = _build_from_argv(["--tt_config", path, "--tt_hsdp_shard_size", "2"])
+    assert from_cli.backend_config.hsdp_shard_size == 2
+
+    # The dict loader accepts the legacy flat key and round-trips the field.
+    flat = EngineConfig.from_dict({"hsdp_shard_size": 16})
+    assert flat.backend_config.hsdp_shard_size == 16
+    assert EngineConfig.from_dict(from_cli.to_dict()) == from_cli
+
+
+@pytest.mark.parametrize("value", ["0", "-1", "eight", "true"])
+def test_invalid_hsdp_shard_size_in_file_raises(tmp_path, value):
+    path = _write(
+        tmp_path,
+        "hsdp.yaml",
+        _engine_config(f"backend_config:\n  hsdp_shard_size: {value}\n"),
+    )
+    with pytest.raises(ValueError, match="hsdp_shard_size"):
+        _build_from_argv(["--tt_config", path])
+
+
 def test_cli_use_deterministic_algorithms_overrides_file(tmp_path):
     path = _write(
         tmp_path,

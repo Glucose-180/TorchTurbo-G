@@ -55,6 +55,11 @@ engine_config:
 
   backend_config:
     reshard_after_forward: true
+    # HSDP for dense (non-MoE) parameters: shard them over N consecutive ranks
+    # (typically the devices per node) and replicate across the other groups.
+    # Leave unset (or null) for plain FSDP over the whole world. N must divide
+    # the world size. MoE experts always stay on the edp mesh.
+    hsdp_shard_size: null
     prefetch_strategy: auto
     prefetch_direction: forward_backward
     forward_prefetch_depth: 1

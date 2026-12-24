@@ -324,7 +324,7 @@ docs/runs/
 | 类别 | 参数 |
 | --- | --- |
 | 基础配置 | `--tt_config` / `--tt_backend` / `--tt_mixed_precision` / `--tt_op_policy` / `--tt_use_deterministic_algorithms` |
-| 并行 | `--tt_sp_size` / `--tt_ep_size` |
+| 并行 | `--tt_sp_size` / `--tt_ep_size` / `--tt_hsdp_shard_size` |
 | Batch size | `--tt_gbs` |
 | 显存 | `--tt_gradient_checkpointing` / `--tt_ac_use_reentrant` / `--tt_cpu_offload` |
 | 预取 | `--tt_prefetch_strategy` / `--tt_prefetch_direction` / `--tt_forward_prefetch_depth` / `--tt_backward_prefetch_depth` |

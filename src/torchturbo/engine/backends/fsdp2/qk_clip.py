@@ -9,7 +9,7 @@ import torch
 import torch.distributed as dist
 from torch import Tensor, nn
 from torch.distributed.device_mesh import DeviceMesh
-from torch.distributed.tensor import DTensor, Shard
+from torch.distributed.tensor import DTensor, Replicate, Shard
 
 from ....models.modules.attention.qk_clip import QKClipState
 from ...optimizers.qk_clip import MLAQKClipSpec
@@ -114,7 +114,11 @@ class QKClipController:
         if device is None:
             device = parameter_device
         if mesh is not None:
-            self._reduction_group = mesh.get_group()
+            # Every rank still sees different data under HSDP (only the dense
+            # shards are replicated), so head maxima reduce over the world.
+            self._reduction_group = (
+                dist.group.WORLD if mesh.ndim == 2 else mesh.get_group()
+            )
             self._reduction_size = mesh.size()
         elif dist.is_initialized():
             # Replicated no_shard weights synchronize gradients over WORLD.
@@ -160,23 +164,40 @@ class QKClipController:
             raise ValueError("QK clipping metadata does not match the MLA weight shape")
 
         mesh = None
+        shard_mesh = None
         row_offset = 0
         local = parameter
         if isinstance(parameter, DTensor):
             mesh = parameter.device_mesh
+            placements = tuple(parameter.placements)
             if (
-                mesh.ndim != 1
-                or len(parameter.placements) != 1
-                or type(parameter.placements[0]) is not Shard
-                or parameter.placements[0].dim != 0
+                mesh.ndim == 2
+                and mesh.mesh_dim_names == ("replicate", "dp")
+                and len(placements) == 2
+                and type(placements[0]) is Replicate
+                and type(placements[1]) is Shard
+                and placements[1].dim == 0
             ):
-                raise ValueError("QK clipping requires a one-dimensional Shard(0) mesh")
+                # HSDP: rows are sharded over the 1D dp sub-mesh only.
+                shard_mesh = mesh["dp"]
+            elif (
+                mesh.ndim == 1
+                and len(placements) == 1
+                and type(placements[0]) is Shard
+                and placements[0].dim == 0
+            ):
+                shard_mesh = mesh
+            else:
+                raise ValueError(
+                    "QK clipping requires a dense Shard(0) mesh: one-dimensional, "
+                    "or two-dimensional (replicate, dp) with (Replicate(), Shard(0))"
+                )
             if mesh.size() != dist.get_world_size():
                 raise ValueError("QK clipping requires the dense world mesh")
-            coordinate = mesh.get_coordinate()
+            coordinate = shard_mesh.get_coordinate()
             assert coordinate is not None
             local_rows, row_offset = Shard.local_shard_size_and_offset(
-                parameter.shape[0], mesh.size(), coordinate[0]
+                parameter.shape[0], shard_mesh.size(), coordinate[0]
             )
             local = parameter.to_local()
             if local.shape != (local_rows, parameter.shape[1]):

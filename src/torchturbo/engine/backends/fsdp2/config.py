@@ -119,6 +119,15 @@ class FSDPConfig:
     backward_prefetch_depth:
         Same as ``forward_prefetch_depth`` but for the backward pass. Only takes
         effect when ``prefetch_direction`` is ``FORWARD_BACKWARD``.
+    hsdp_shard_size:
+        FSDP shard group size for dense (non-MoE) parameters, i.e. HSDP.
+        ``None`` (default) keeps plain FSDP over the whole world. Any other
+        value must divide the world size: ranks form a ``(replicate, dp)``
+        mesh where dense parameters are sharded over ``hsdp_shard_size``
+        consecutive ranks (FSDP all-gather/reduce-scatter) and replicated
+        across the remaining groups (one gradient all-reduce per step). MoE
+        experts stay on the ``edp`` mesh regardless. Typically the number of
+        devices per node, or a multiple of it.
     """
 
     sharding_strategy: ShardingStrategy = ShardingStrategy.FULL_SHARD
@@ -130,6 +139,7 @@ class FSDPConfig:
     prefetch_direction: FSDPPrefetchDirection = FSDPPrefetchDirection.FORWARD_BACKWARD
     forward_prefetch_depth: int = 1
     backward_prefetch_depth: int = 1
+    hsdp_shard_size: Optional[int] = None
 
     def __post_init__(self) -> None:
         cpu_offload = self.cpu_offload
@@ -184,3 +194,15 @@ class FSDPConfig:
                 "prefetch_direction=forward; got backward_prefetch_depth=%d"
                 % self.backward_prefetch_depth
             )
+        # None keeps plain FSDP; anything else must be a positive integer.
+        shard_size = self.hsdp_shard_size
+        try:
+            shard_size = int(shard_size) if isinstance(shard_size, str) else shard_size
+        except ValueError:
+            shard_size = 0  # fail the check below with the original value reported
+        if shard_size is not None and (type(shard_size) is not int or shard_size < 1):
+            raise ValueError(
+                f"hsdp_shard_size must be a positive integer or None, got "
+                f"{self.hsdp_shard_size!r}"
+            )
+        self.hsdp_shard_size = shard_size

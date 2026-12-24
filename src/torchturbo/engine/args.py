@@ -212,6 +212,8 @@ class TorchTurboArgs:
     prefetch_direction: str = "forward_backward"
     forward_prefetch_depth: int = 1
     backward_prefetch_depth: int = 1
+    # Dense-parameter FSDP shard group size (HSDP); None keeps plain FSDP.
+    hsdp_shard_size: int | None = None
 
     config_path: str | None = None
     config_overrides: dict[str, Any] = field(default_factory=dict)
@@ -433,6 +435,22 @@ _TURBO_ARG_SPECS: tuple[TurboArgSpec, ...] = (
         help="How many previous layers each layer prefetches in backward "
         "(1 = previous layer only). Only used with forward_backward direction. "
         "Replaces TORCH_TURBO_BACKWARD_PREFETCH_DEPTH.",
+    ),
+    TurboArgSpec(
+        name="hsdp_shard_size",
+        args_name="hsdp_shard_size",
+        cli_name="--tt_hsdp_shard_size",
+        env_name="TORCH_TURBO_HSDP_SHARD_SIZE",
+        config_path="backend_config.hsdp_shard_size",
+        type=int,
+        metavar="N",
+        help="FSDP shard group size for dense (non-MoE) parameters, i.e. HSDP. "
+        "Unset keeps plain FSDP over the whole world. Otherwise N must divide "
+        "the world size: dense parameters are sharded over N consecutive ranks "
+        "(all-gather/reduce-scatter) and replicated across the other groups "
+        "(one gradient all-reduce per step). MoE experts stay on the edp mesh. "
+        "Typically the number of devices per node. Replaces "
+        "TORCH_TURBO_HSDP_SHARD_SIZE.",
     ),
     TurboArgSpec(
         name="enable_mtp",

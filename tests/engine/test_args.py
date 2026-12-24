@@ -52,6 +52,22 @@ def test_parse_torchturbo_args_prefetch_defaults():
     assert args.op_policy is None
 
 
+def test_parse_torchturbo_args_hsdp_shard_size():
+    from torchturbo.engine.args import parse_torchturbo_args
+
+    args, remaining = parse_torchturbo_args([])
+    assert remaining == []
+    assert args.hsdp_shard_size is None
+
+    args, remaining = parse_torchturbo_args(["--tt_hsdp_shard_size", "8"])
+    assert remaining == []
+    assert args.hsdp_shard_size == 8
+    assert args.config_overrides == {"tt_hsdp_shard_size": 8}
+
+    with pytest.raises(SystemExit):
+        parse_torchturbo_args(["--tt_hsdp_shard_size", "eight"])
+
+
 def test_parse_torchturbo_args_op_policy():
     from torchturbo.engine.args import parse_torchturbo_args
 

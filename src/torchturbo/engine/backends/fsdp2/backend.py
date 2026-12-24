@@ -1,6 +1,7 @@
 """FSDP2 distributed backend — ``torch.distributed.fsdp.fully_shard``."""
 
 import functools
+import os
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 from types import MappingProxyType, MethodType
@@ -149,6 +150,10 @@ class FSDP2Backend(BaseBackend):
         self.rank = dist.get_rank()
         self._mesh: Any = None  # torch.distributed.device_mesh.DeviceMesh
         self._world_mesh: Any = None
+        # Dense-parameter FSDP shard group (dp) and replica counts. Both are 1
+        # shard group of world_size ranks for plain FSDP; HSDP splits it.
+        self._dp_shard_size: int = 1
+        self._dp_replicate_size: int = 1
         self._sp_size: int = 1
         self._sp_group: dist.ProcessGroup = None
         self._sp_rank: int = 0
@@ -288,7 +293,13 @@ class FSDP2Backend(BaseBackend):
         return self._dp_group
 
     def _init_mesh(self, plan: Any) -> Any | None:
-        """Create an N-dimensional DeviceMesh based on the parallel plan."""
+        """Create the dense and expert DeviceMeshes from the parallel plan.
+
+        Dense (non-MoE) parameters are sharded on ``self._world_mesh``: 1D
+        over the world for plain FSDP, or 2D ``(replicate, dp)`` for HSDP when
+        ``hsdp_shard_size`` is set. MoE experts always use the 1D ``edp``
+        dimension of ``self._mesh``.
+        """
         if self._mesh is not None:
             return self._mesh
 
@@ -306,10 +317,7 @@ class FSDP2Backend(BaseBackend):
             )
 
         runtime = self.device_runtime
-        self._world_mesh = runtime.init_device_mesh(
-            (world_size,),
-            mesh_dim_names=("dp",),
-        )
+        self._init_world_mesh(world_size)
         # MoE dispatch/combine all-to-all runs on the ep dimension; leave a
         # degenerate dimension (ep_size == 1) unmarked.
         dim_patterns = {"ep": CommPattern.ALL_TO_ALL} if ep_size > 1 else None
@@ -323,6 +331,95 @@ class FSDP2Backend(BaseBackend):
 
         self._create_sp_group(sp_size)
         self._create_dp_group()
+
+    def _init_world_mesh(self, world_size: int) -> None:
+        """Build the dense-parameter mesh: 1D FSDP, or 2D HSDP.
+
+        With ``hsdp_shard_size`` unset (or equal to the world size) this is
+        the plain 1D ``dp`` mesh. Otherwise ranks form ``(replicate, dp)``
+        with ``rank = replicate_idx * shard_size + shard_idx``: the ``dp``
+        (shard) group is ``shard_size`` consecutive ranks, which torchrun
+        keeps inside a node when the size matches the local world size.
+        FSDP2 shards on the last mesh dimension, so dense parameters get the
+        ``(Replicate(), Shard(0))`` HSDP placement.
+        """
+        shard_size = self.fsdp_config.hsdp_shard_size
+        if shard_size is None:
+            shard_size = world_size
+        elif world_size % shard_size != 0:
+            raise ValueError(
+                f"hsdp_shard_size ({shard_size}) must divide the world size "
+                f"({world_size})"
+            )
+        self._dp_shard_size = shard_size
+        self._dp_replicate_size = world_size // shard_size
+        if self._dp_replicate_size == 1:
+            self._world_mesh = self.device_runtime.init_device_mesh(
+                (world_size,),
+                mesh_dim_names=("dp",),
+            )
+            return
+        self._world_mesh = self.device_runtime.init_device_mesh(
+            (self._dp_replicate_size, shard_size),
+            mesh_dim_names=("replicate", "dp"),
+        )
+        logger.info_rank0(
+            "Dense-parameter HSDP mesh: replicate=%d x dp=%d (world=%d); "
+            "dense parameters are sharded over %d consecutive ranks and "
+            "replicated across groups, MoE experts keep the edp mesh",
+            self._dp_replicate_size,
+            shard_size,
+            world_size,
+            shard_size,
+        )
+        self._warn_if_hsdp_shard_group_spans_nodes(world_size, shard_size)
+
+    @staticmethod
+    def _warn_if_hsdp_shard_group_spans_nodes(
+        world_size: int, shard_size: int
+    ) -> None:
+        """Warn when a dense shard group straddles a node boundary.
+
+        torchrun assigns ranks to nodes contiguously and exports
+        ``LOCAL_WORLD_SIZE``. Shard groups are consecutive ranks, so they stay
+        node-local when ``shard_size`` divides or is a multiple of the local
+        world size. Straddling remains correct, but part of the FSDP
+        all-gather/reduce-scatter traffic then crosses nodes, which is what
+        HSDP is meant to avoid.
+        """
+        raw = os.environ.get("LOCAL_WORLD_SIZE")
+        if not raw:
+            return
+        try:
+            local_world_size = int(raw)
+        except ValueError:
+            return
+        if local_world_size <= 0 or world_size % local_world_size != 0:
+            return
+        if shard_size % local_world_size == 0 or local_world_size % shard_size == 0:
+            return
+        logger.warning_rank0(
+            "hsdp_shard_size=%d is neither a divisor nor a multiple of "
+            "LOCAL_WORLD_SIZE=%d, so every dense shard group spans a node "
+            "boundary and part of its FSDP all-gather/reduce-scatter traffic "
+            "crosses nodes. Prefer the local world size or one of its "
+            "divisors/multiples.",
+            shard_size,
+            local_world_size,
+        )
+
+    def _dense_grad_reduce_group(self) -> dist.ProcessGroup:
+        """Process group whose dense FSDP shards partition the parameters.
+
+        Plain FSDP shards dense parameters over the world. HSDP replicates
+        the shards across the ``replicate`` mesh dimension, so only the ``dp``
+        (shard) group holds distinct shards; reducing over the world would
+        count every shard once per replica.
+        """
+        mesh = self._world_mesh
+        if mesh is not None and mesh.ndim == 2:
+            return mesh["dp"].get_group()
+        return dist.group.WORLD
 
     def _replace_modules(self, model: nn.Module, plan: FSDPParallelPlan) -> nn.Module:
         """Replace modules according to the parallel plan (e.g., MoE layers).
@@ -1643,7 +1740,6 @@ class FSDP2Backend(BaseBackend):
         """Scale and clip CPU-offloaded gradients in device-sized chunks."""
         all_params = list(moe_params) + list(params) + list(ignored_params)
         reduce_device = self.device if not isinstance(self.device, str) else torch.device(self.device)
-        world_group = dist.group.WORLD
 
         offloaded = [p for p in all_params if hasattr(p.grad, "_local_tensor")]
         plain_grads = [p.grad for p in all_params if not hasattr(p.grad, "_local_tensor")]
@@ -1658,29 +1754,49 @@ class FSDP2Backend(BaseBackend):
                 return torch.maximum(m, acc)
             return acc + (t.detach().float().abs() ** norm_type).sum()
 
-        acc = torch.zeros((), device=reduce_device, dtype=torch.float32)
-        for grad_params, scale_moe in (
-            (moe_params, True),
-            (params + ignored_params, False),
-        ):
-            for chunk in self._iter_offloaded_chunks(grad_params):
-                chunk_dev = [
-                    local.to(reduce_device, non_blocking=True) for local in chunk
-                ]
-                self.device_runtime.synchronize()
-                if scale_moe:
-                    torch._foreach_mul_(chunk_dev, self.gradient_scaling_factor)
-                    self.device_runtime.synchronize()
-                for tensor in chunk_dev:
-                    acc = _accumulate(tensor, acc)
-                if scale_moe:
-                    torch._foreach_copy_(chunk, chunk_dev)
-                    self.device_runtime.synchronize()
-                del tensor, chunk_dev
+        # Expert and dense shards reduce over different groups, so they keep
+        # separate accumulators. Expert shards are unique per rank (edp x ep)
+        # and reduce over the world. Dense shards are unique within one FSDP
+        # shard group; under HSDP every replicate group holds the same shards,
+        # so only the dp group may contribute (the world for plain FSDP).
+        moe_acc = torch.zeros((), device=reduce_device, dtype=torch.float32)
+        dense_acc = torch.zeros((), device=reduce_device, dtype=torch.float32)
+        for chunk in self._iter_offloaded_chunks(moe_params):
+            # Scale expert gradients and accumulate their norm in the same
+            # device chunk, avoiding another H2D transfer of the scaled CPU
+            # gradients.
+            chunk_dev = [
+                local.to(reduce_device, non_blocking=True) for local in chunk
+            ]
+            self.device_runtime.synchronize()
+            torch._foreach_mul_(chunk_dev, self.gradient_scaling_factor)
+            self.device_runtime.synchronize()
+            for tensor in chunk_dev:
+                moe_acc = _accumulate(tensor, moe_acc)
+            torch._foreach_copy_(chunk, chunk_dev)
+            self.device_runtime.synchronize()
+            del tensor, chunk_dev
+        for chunk in self._iter_offloaded_chunks(list(params) + list(ignored_params)):
+            chunk_dev = [
+                local.to(reduce_device, non_blocking=True) for local in chunk
+            ]
+            self.device_runtime.synchronize()
+            for tensor in chunk_dev:
+                dense_acc = _accumulate(tensor, dense_acc)
+            del tensor, chunk_dev
         # MAX reduction can hide a rank-local NaN.
-        local_norm = acc.clone()
-        reduce_op = dist.ReduceOp.MAX if norm_type == float("inf") else dist.ReduceOp.SUM
-        dist.all_reduce(acc, op=reduce_op, group=world_group)
+        if norm_type == float("inf"):
+            local_norm = torch.maximum(moe_acc, dense_acc).clone()
+            reduce_op = dist.ReduceOp.MAX
+        else:
+            local_norm = (moe_acc + dense_acc).clone()
+            reduce_op = dist.ReduceOp.SUM
+        dist.all_reduce(moe_acc, op=reduce_op, group=dist.group.WORLD)
+        dist.all_reduce(dense_acc, op=reduce_op, group=self._dense_grad_reduce_group())
+        if norm_type == float("inf"):
+            acc = torch.maximum(moe_acc, dense_acc)
+        else:
+            acc = moe_acc + dense_acc
         # no_shard gradients are already world-reduced and replicated.
         for grad in plain_grads:
             acc = _accumulate(grad, acc)
@@ -2235,10 +2351,15 @@ class FSDP2Backend(BaseBackend):
         torch._foreach_mul_(grads, self.gradient_scaling_factor)
 
     def __repr__(self) -> str:
+        hsdp = (
+            f", hsdp={self._dp_shard_size}x{self._dp_replicate_size}"
+            if self._dp_replicate_size > 1
+            else ""
+        )
         return (
             f"<FSDP2Backend(mp={self.mixed_precision.value}, "
             f"strategy={self.sharding_strategy.value}, "
-            f"reshard={self.reshard_after_forward})>"
+            f"reshard={self.reshard_after_forward}{hsdp})>"
         )
 
 

@@ -374,7 +374,7 @@ Most environment variables have corresponding higher-priority `--tt_*` CLI argum
 | Category | Arguments |
 | --- | --- |
 | Basic configuration | `--tt_config` / `--tt_backend` / `--tt_mixed_precision` / `--tt_op_policy` / `--tt_use_deterministic_algorithms` |
-| Parallelism | `--tt_sp_size` / `--tt_ep_size` |
+| Parallelism | `--tt_sp_size` / `--tt_ep_size` / `--tt_hsdp_shard_size` |
 | Batch size | `--tt_gbs` |
 | Memory | `--tt_gradient_checkpointing` / `--tt_ac_use_reentrant` / `--tt_cpu_offload` |
 | Prefetching | `--tt_prefetch_strategy` / `--tt_prefetch_direction` / `--tt_forward_prefetch_depth` / `--tt_backward_prefetch_depth` |

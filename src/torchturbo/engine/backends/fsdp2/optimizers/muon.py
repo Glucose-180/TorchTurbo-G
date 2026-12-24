@@ -19,7 +19,7 @@ import torch
 import torch.distributed as dist
 from torch import Tensor
 from torch.distributed.device_mesh import DeviceMesh
-from torch.distributed.tensor import DTensor, Shard
+from torch.distributed.tensor import DTensor, Replicate, Shard
 from torch.optim import Optimizer
 
 from .....logging import get_logger
@@ -85,10 +85,30 @@ def prepare_fsdp_muon_optimizers(
     return optimizers_by_name
 
 
+def _sharded_dp_mesh(mesh: DeviceMesh) -> DeviceMesh | None:
+    """Return the 1D mesh over which a Muon parameter is sharded.
+
+    ``None`` for meshes Muon does not support. Plain FSDP shards over the 1D
+    ``dp``/``edp`` mesh itself. HSDP (see ``FSDP2Backend._init_mesh``) shards
+    over the last dimension of a 2D ``(replicate, dp)`` mesh and replicates
+    across the first, so every replica holds identical shards; Muon then runs
+    redundantly per replica and exchanges only within its ``dp`` group.
+    """
+    names = mesh.mesh_dim_names
+    if mesh.ndim == 1 and names is not None and names[0] in {"dp", "edp"}:
+        return mesh
+    if mesh.ndim == 2 and names == ("replicate", "dp"):
+        return mesh["dp"]
+    return None
+
+
 @dataclass(slots=True, init=False)
 class _FSDPStorageLayout:
     """The distributed storage layout shared by a parameter and its state."""
 
+    shard_mesh: DeviceMesh
+    """1D mesh the parameter is sharded over (``dp``/``edp`` or the ``dp``
+    sub-mesh of a 2D HSDP mesh); all Muon collectives run on this mesh."""
     global_ranks_in_mesh_order: tuple[int, ...]
     global_shape: torch.Size
     global_stride: tuple[int, ...]
@@ -100,20 +120,26 @@ class _FSDPStorageLayout:
 
     def __init__(self, fqn: str, tensor: DTensor) -> None:
         mesh = tensor.device_mesh
-        mesh_names = mesh.mesh_dim_names
-        if mesh.ndim != 1 or mesh_names is None or mesh_names[0] not in {"dp", "edp"}:
+        placements = tuple(tensor.placements)
+        shard_mesh = _sharded_dp_mesh(mesh)
+        if shard_mesh is None:
             raise NotImplementedError(
                 f"Muon parameter {fqn!r} requires a one-dimensional dp or edp "
-                "FSDP mesh"
+                "FSDP mesh, or a two-dimensional (replicate, dp) HSDP mesh"
             )
-        if len(tensor.placements) != 1 or type(tensor.placements[0]) is not Shard:
+        if len(placements) != mesh.ndim or type(placements[-1]) is not Shard:
             raise NotImplementedError(
                 f"Muon parameter {fqn!r} requires exact Shard(0) storage"
             )
-        placement = cast(Shard, tensor.placements[0])
+        placement = cast(Shard, placements[-1])
         if placement.dim not in (0, -tensor.ndim):
             raise NotImplementedError(
                 f"Muon parameter {fqn!r} requires Shard(0) storage"
+            )
+        if mesh.ndim == 2 and type(placements[0]) is not Replicate:
+            raise NotImplementedError(
+                f"Muon parameter {fqn!r} on an HSDP mesh requires "
+                "(Replicate(), Shard(0)) storage"
             )
 
         local = tensor.to_local()
@@ -121,10 +147,11 @@ class _FSDPStorageLayout:
             raise ValueError(
                 f"Muon parameter {fqn!r} requires contiguous local storage"
             )
-        self.global_ranks_in_mesh_order = _global_ranks_in_mesh_order(tensor)
+        self.shard_mesh = shard_mesh
+        self.global_ranks_in_mesh_order = _global_ranks_in_mesh_order(shard_mesh)
         self.global_shape = torch.Size(tensor.shape)
         self.global_stride = tuple(tensor.stride())
-        self.placements = tuple(tensor.placements)
+        self.placements = placements
         self.local_shape = torch.Size(local.shape)
         self.local_stride = tuple(local.stride())
         self.dtype = local.dtype
@@ -133,8 +160,10 @@ class _FSDPStorageLayout:
     def matches(self, tensor: DTensor) -> bool:
         """Return whether another DTensor has the same distributed layout."""
         local = tensor.to_local()
+        mesh = _sharded_dp_mesh(tensor.device_mesh)
         return (
-            self.global_ranks_in_mesh_order == _global_ranks_in_mesh_order(tensor)
+            mesh is not None
+            and self.global_ranks_in_mesh_order == _global_ranks_in_mesh_order(mesh)
             and self.global_shape == tensor.shape
             and self.global_stride == tensor.stride()
             and self.placements == tuple(tensor.placements)
@@ -197,7 +226,7 @@ class _MuonCommGroup:
         item: _BoundMuonParameter,
         process_group: dist.ProcessGroup | None = None,
     ) -> None:
-        mesh = item.param.device_mesh
+        mesh = item.storage_layout.shard_mesh
         if process_group is None:
             process_group = mesh.get_group()
         group_size = dist.get_world_size(process_group)
@@ -1033,8 +1062,9 @@ class _MuonWorkspace:
         return buffers + max_compute + self.num_slots * max_staging
 
 
-def _global_ranks_in_mesh_order(tensor: DTensor) -> tuple[int, ...]:
-    return tuple(int(rank) for rank in tensor.device_mesh.mesh.flatten().tolist())
+def _global_ranks_in_mesh_order(mesh: DeviceMesh) -> tuple[int, ...]:
+    """Global ranks of a 1D sharding mesh, in mesh (coordinate) order."""
+    return tuple(int(rank) for rank in mesh.mesh.flatten().tolist())
 
 
 def _estimate_muon_compute_cost(shape: torch.Size, ns_steps: int) -> int:
@@ -1354,7 +1384,7 @@ class FSDPDistributedMuon(Optimizer):
         groups = {}
         missing = set()
         for item in self._bound_parameters:
-            group = item.param.device_mesh.get_group()
+            group = item.storage_layout.shard_mesh.get_group()
             ranks = tuple(sorted(item.storage_layout.global_ranks_in_mesh_order))
             if "cpu:" in dist.get_backend_config(group):
                 groups[ranks] = group
@@ -1957,10 +1987,12 @@ class FSDPDistributedMuon(Optimizer):
             item = by_id[saved_id]
             value = entry["momentum_buffer"]
             if isinstance(value, DTensor):
+                value_mesh = _sharded_dp_mesh(value.device_mesh)
                 if (
                     value.shape != item.storage_layout.global_shape
                     or value.placements != item.storage_layout.placements
-                    or _global_ranks_in_mesh_order(value)
+                    or value_mesh is None
+                    or _global_ranks_in_mesh_order(value_mesh)
                     != item.storage_layout.global_ranks_in_mesh_order
                 ):
                     raise ValueError(f"momentum layout mismatch for {item.fqn!r}")

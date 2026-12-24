@@ -793,6 +793,7 @@ class EngineConfig:
                         "backward_prefetch_depth",
                         "cpu_offload",
                         "pin_memory",
+                        "hsdp_shard_size",
                     )
                     if k in d
                 }
@@ -876,6 +877,7 @@ class EngineConfig:
             "backward_prefetch_depth",
             "cpu_offload",
             "pin_memory",
+            "hsdp_shard_size",
             "sync_module_states",
             "comm_overlap",
             "mtp",
@@ -1278,6 +1280,7 @@ def _build_fsdp_config(fields: Mapping[str, Any]) -> Any:
         prefetch_direction=fsdp_d.get("prefetch_direction", "forward_backward"),
         forward_prefetch_depth=fsdp_d.get("forward_prefetch_depth", 1),
         backward_prefetch_depth=fsdp_d.get("backward_prefetch_depth", 1),
+        hsdp_shard_size=fsdp_d.get("hsdp_shard_size"),
     )
 
 
