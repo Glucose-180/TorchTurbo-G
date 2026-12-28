@@ -20,6 +20,7 @@ from torchturbo.engine.config import EngineConfig, MuonOptimizerConfig
 from torchturbo.engine.optimizers import MuonPlan, MuonRecipe, OptimizersContainer
 from torchturbo.engine.optimizers.lr_scheduler import create_lr_scheduler
 from torchturbo.runtime.cpu import CpuRuntime
+from tests.engine.backends.fsdp2.mesh_stub import MESH_STUB
 
 
 class RecordingLogger:
@@ -72,7 +73,7 @@ def manager(export_plugin_consumer):
 
     checkpoint_manager = FSDP2CheckpointManager(
         rank=0,
-        mesh={"edp": object()},
+        mesh=MESH_STUB,
         world_mesh=None,
         parallel_context=parallel_context,
         device_runtime=CpuRuntime(),
@@ -154,7 +155,7 @@ def test_save_hf_adapter_exports_a_peft_adapter_directory(tmp_path):
     }
     checkpoint_manager = FSDP2CheckpointManager(
         rank=0,
-        mesh={"edp": object()},
+        mesh=MESH_STUB,
         world_mesh=None,
         parallel_context=parallel_context,
         device_runtime=CpuRuntime(),
@@ -204,7 +205,7 @@ def test_save_hf_adapter_splits_grouped_experts_into_hf_lora_format(
     }
     checkpoint_manager = FSDP2CheckpointManager(
         rank=0,
-        mesh={"edp": object()},
+        mesh=MESH_STUB,
         world_mesh=None,
         parallel_context=parallel_context,
         device_runtime=CpuRuntime(),

@@ -29,6 +29,7 @@ from torchturbo.engine.optimizers import (
 from torchturbo.models.modules.attention.qk_clip import get_qk_clip_state
 from torchturbo.runtime import get_device_runtime
 from torchturbo.runtime.cpu import CpuRuntime
+from tests.engine.backends.fsdp2.mesh_stub import EXPERT_MESH_STUB, MESH_STUB
 
 
 class _MpsMemoryRuntime(CpuRuntime):
@@ -60,7 +61,8 @@ def runtime(request):
 def _backend(runtime, offload=None):
     backend = object.__new__(FSDP2Backend)
     backend._device_runtime = runtime
-    backend._mesh = {"edp": object()}
+    backend._mesh = MESH_STUB
+    backend._expert_mesh = EXPERT_MESH_STUB
     backend.fsdp_config = FSDPConfig(cpu_offload=offload)
     return backend
 

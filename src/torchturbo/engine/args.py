@@ -444,13 +444,15 @@ _TURBO_ARG_SPECS: tuple[TurboArgSpec, ...] = (
         config_path="backend_config.hsdp_shard_size",
         type=int,
         metavar="N",
-        help="FSDP shard group size for dense (non-MoE) parameters, i.e. HSDP. "
-        "Unset keeps plain FSDP over the whole world. Otherwise N must divide "
-        "the world size: dense parameters are sharded over N consecutive ranks "
-        "(all-gather/reduce-scatter) and replicated across the other groups "
-        "(one gradient all-reduce per step). MoE experts stay on the edp mesh. "
-        "Typically the number of devices per node. Replaces "
-        "TORCH_TURBO_HSDP_SHARD_SIZE.",
+        help="FSDP shard group size in consecutive ranks, i.e. HSDP. Unset keeps "
+        "plain FSDP over the whole world. Otherwise N must divide the world size "
+        "and be a multiple of ep_size: dense parameters are sharded over N "
+        "consecutive ranks (all-gather/reduce-scatter) and replicated across the "
+        "other groups (one gradient all-reduce per step); MoE experts are sharded "
+        "over the N/ep_size ranks of that group holding the same experts and "
+        "replicated across the same groups. Use the number of devices per node: "
+        "larger groups span whole nodes and keep the cross-node traffic of plain "
+        "FSDP. Replaces TORCH_TURBO_HSDP_SHARD_SIZE.",
     ),
     TurboArgSpec(
         name="enable_mtp",

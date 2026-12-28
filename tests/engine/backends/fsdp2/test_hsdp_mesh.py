@@ -1,10 +1,11 @@
-"""HSDP (2D dense mesh) behaviour of the FSDP2 backend.
+"""HSDP behaviour of the FSDP2 backend with ``ep_size == 1``.
 
-``hsdp_shard_size`` turns the dense-parameter mesh into 2D ``(replicate, dp)``.
-These multi-process gloo tests pin the layout (dense parameters on the 2D
-mesh, experts still on 1D ``edp``), the gradient/norm/optimizer equivalence
-with plain FSDP, and the Muon / QK-Clip / CPU-offload paths that inspect the
-mesh themselves.
+``hsdp_shard_size`` turns the dense-parameter mesh into 2D ``(replicate, dp)``
+and the expert mesh into ``(replicate, edp, ep)`` with ``edp == dp`` when
+``ep_size == 1``. These multi-process gloo tests pin the layout, the
+gradient/norm/optimizer equivalence with plain FSDP, and the Muon / QK-Clip /
+CPU-offload paths that inspect the mesh themselves. The sharded-expert layout
+(``ep_size > 1``) lives in ``test_expert_hsdp_mesh.py``.
 """
 
 from __future__ import annotations
@@ -183,12 +184,18 @@ def _run_layout_test(rank: int, world_size: int, init_file: str, ep_size: int) -
         assert list(mesh.get_coordinate()) == [rank // _SHARD_SIZE, rank % _SHARD_SIZE]
         assert backend._dp_shard_size == _SHARD_SIZE
         assert backend._dp_replicate_size == world_size // _SHARD_SIZE
-        # The expert mesh is untouched: (edp, ep) over the world.
-        assert backend._mesh.mesh_dim_names == ("edp", "ep")
-        assert tuple(backend._mesh.mesh.shape) == (world_size // ep_size, ep_size)
+        # The expert mesh splits every dense dp block into (edp, ep) and
+        # shares the dense replicate groups.
+        assert backend._mesh.mesh_dim_names == ("replicate", "edp", "ep")
+        assert tuple(backend._mesh.mesh.shape) == (
+            world_size // _SHARD_SIZE,
+            _SHARD_SIZE // ep_size,
+            ep_size,
+        )
+        assert backend._mesh.get_coordinate()[0] == rank // _SHARD_SIZE
         assert backend.get_dp_info()["dp_size"] == world_size
         assert backend.get_ep_info()["ep_size"] == ep_size
-        assert "hsdp=2x2" in repr(backend)
+        assert "hsdp=2x2, expert_hsdp=2x2" in repr(backend)
 
         assert isinstance(model, FSDPModule)
         for layer in model.layers:
@@ -201,12 +208,14 @@ def _run_layout_test(rank: int, world_size: int, init_file: str, ep_size: int) -
             assert dense.to_local().shape == (_HIDDEN // _SHARD_SIZE, _HIDDEN)
             experts = layer.experts.weight
             assert isinstance(experts, DTensor)
-            assert experts.device_mesh.ndim == 1
-            assert experts.device_mesh.mesh_dim_names == ("edp",)
-            assert tuple(experts.placements) == (Shard(0),)
-            assert experts.device_mesh.size() == world_size // ep_size
+            # Experts get HSDP over the S_e ranks of the dense block that hold
+            # the same experts (S_e = S // ep), replicated like dense params.
+            expert_shard_size = _SHARD_SIZE // ep_size
+            assert experts.device_mesh == backend._expert_mesh
+            assert experts.device_mesh.mesh_dim_names == ("replicate", "edp")
+            assert tuple(experts.placements) == (Replicate(), Shard(0))
             assert experts.to_local().shape == (
-                _HIDDEN * ep_size // world_size,
+                _HIDDEN // expert_shard_size,
                 _HIDDEN,
             )
 
@@ -223,7 +232,7 @@ def _run_layout_test(rank: int, world_size: int, init_file: str, ep_size: int) -
 
 
 @pytest.mark.skipif(not _HAS_GLOO, reason="requires gloo")
-@pytest.mark.parametrize("ep_size", [1, 2])
+@pytest.mark.parametrize("ep_size", [1])
 def test_hsdp_mesh_and_placements(tmp_path, ep_size):
     _spawn(_run_layout_test, tmp_path, ep_size)
 
@@ -371,10 +380,12 @@ def test_node_misalignment_only_warns(monkeypatch):
     # 64 ranks, 8 per node: 2-rank shard groups stay inside a node ...
     FSDP2Backend._warn_if_hsdp_shard_group_spans_nodes(64, 2)
     assert warnings == []
-    # ... 16-rank shard groups cover two whole nodes ...
+    # ... 16-rank shard groups cover two whole nodes, which keeps the same
+    # cross-node share as plain FSDP and therefore warns ...
     FSDP2Backend._warn_if_hsdp_shard_group_spans_nodes(64, 16)
-    assert warnings == []
-    # ... but 12-rank shard groups straddle a node boundary.
+    assert len(warnings) == 1 and "spans 2 whole nodes" in warnings[0]
+    warnings.clear()
+    # ... and 12-rank shard groups straddle a node boundary.
     FSDP2Backend._warn_if_hsdp_shard_group_spans_nodes(64, 12)
     assert len(warnings) == 1 and "node boundary" in warnings[0]
     warnings.clear()

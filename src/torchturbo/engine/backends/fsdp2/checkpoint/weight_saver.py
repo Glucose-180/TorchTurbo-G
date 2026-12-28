@@ -104,7 +104,9 @@ class ShardedParamManager:
 
         self.world_size = dist.get_world_size()
         current_ep_idx = self.mesh.get_local_rank("ep")
-        self.edp_ranks = self.mesh.mesh[:, current_ep_idx].tolist()
+        # Ranks holding the same experts (the whole edp line, or its replica
+        # plane (replicate x edp) under expert HSDP); mirrors weight_loader.
+        self.edp_ranks = self.mesh.mesh[..., current_ep_idx].flatten().tolist()
 
         self.processing_class = processing_class
         self.src_path = Path(path) if path else None

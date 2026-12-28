@@ -38,6 +38,7 @@ from torchturbo.engine.config import (
 from torchturbo.models.modules.moe.experts import GroupedMLP
 from torchturbo.models.modules.moe.moe_config import MoEConfig
 from torchturbo.utils.torch_utils import torch_version
+from tests.engine.backends.fsdp2.mesh_stub import EXPERT_MESH_STUB, MESH_STUB
 
 
 def test_batched_matrix_compute_view_round_trip_for_fused_columns():
@@ -3511,7 +3512,8 @@ def test_fsdp2_muon_pure_fallback_builds_fixed_adamw_only():
     backend._device_runtime = SimpleNamespace(device=torch.device("cpu"))
     backend.fsdp_config = SimpleNamespace(cpu_offload=CPUOffloadConfig())
     backend._sp_size = 1
-    backend._mesh = {"edp": object()}
+    backend._mesh = MESH_STUB
+    backend._expert_mesh = EXPERT_MESH_STUB
     model = nn.Linear(2, 2, bias=True)
     recipe = MuonRecipe({"weight": ExcludeFromMuon()})
     plan = _muon_plan(
@@ -3546,7 +3548,8 @@ def test_fsdp2_builds_optimizer_class_plan_and_preserves_parameters():
     backend = object.__new__(FSDP2Backend)
     backend._device_runtime = SimpleNamespace(device=torch.device("cpu"))
     backend.fsdp_config = SimpleNamespace(cpu_offload=CPUOffloadConfig())
-    backend._mesh = {"edp": object()}
+    backend._mesh = MESH_STUB
+    backend._expert_mesh = EXPERT_MESH_STUB
     model = nn.Linear(2, 2, bias=True)
     plan = OptimizerClassPlan(
         model,
@@ -3597,7 +3600,8 @@ def test_fsdp2_optimizer_class_plan_swaps_in_adamw_swap_for_optimizer_offload(
             optimizer_memory_fraction=0.5,
         )
     )
-    backend._mesh = {"edp": object()}
+    backend._mesh = MESH_STUB
+    backend._expert_mesh = EXPERT_MESH_STUB
     model = nn.Linear(2, 2, bias=True)
     plan = OptimizerClassPlan(
         model,
@@ -3623,7 +3627,8 @@ def test_fsdp2_optimizer_class_plan_rejects_non_adamw_for_optimizer_offload():
     backend.fsdp_config = SimpleNamespace(
         cpu_offload=CPUOffloadConfig(enabled=True, mode=CPUOffloadMode.OPTIMIZER)
     )
-    backend._mesh = {"edp": object()}
+    backend._mesh = MESH_STUB
+    backend._expert_mesh = EXPERT_MESH_STUB
     model = nn.Linear(2, 2, bias=True)
     plan = OptimizerClassPlan(
         model,
@@ -3644,7 +3649,8 @@ def test_fsdp2_muon_allows_sp_and_returns_final_optimizer(monkeypatch, bias):
     backend._device_runtime = SimpleNamespace(device=torch.device("cuda"))
     backend.fsdp_config = SimpleNamespace(cpu_offload=CPUOffloadConfig())
     backend._sp_size = 8
-    backend._mesh = {"edp": object()}
+    backend._mesh = MESH_STUB
+    backend._expert_mesh = EXPERT_MESH_STUB
     model = nn.Linear(2, 2, bias=bias)
     recipe = MuonRecipe({})
 
@@ -3682,7 +3688,8 @@ def test_fsdp2_muon_requires_pytorch_2_10(monkeypatch):
     backend = object.__new__(FSDP2Backend)
     backend._device_runtime = SimpleNamespace(device=torch.device("cuda"))
     backend.fsdp_config = SimpleNamespace(cpu_offload=CPUOffloadConfig())
-    backend._mesh = {"edp": object()}
+    backend._mesh = MESH_STUB
+    backend._expert_mesh = EXPERT_MESH_STUB
     model = nn.Linear(2, 2, bias=False)
     plan = _muon_plan(
         model,

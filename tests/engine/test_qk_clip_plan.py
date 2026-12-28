@@ -226,6 +226,8 @@ def _engine(monkeypatch, model, recipe, *, enabled=True):
     backend._device_runtime = CpuRuntime()
     backend.fsdp_config = SimpleNamespace(cpu_offload=SimpleNamespace(enabled=False))
     backend._model_fqn_map = build_model_fqn_map(model)
+    backend._mesh = None
+    backend._expert_mesh = None
     backend._sp_group = None
     backend._sp_size = 1
     backend._sp_rank = 0

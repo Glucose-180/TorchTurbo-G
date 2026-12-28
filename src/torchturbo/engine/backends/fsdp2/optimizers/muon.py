@@ -92,7 +92,8 @@ def _sharded_dp_mesh(mesh: DeviceMesh) -> DeviceMesh | None:
     ``dp``/``edp`` mesh itself. HSDP (see ``FSDP2Backend._init_mesh``) shards
     over the last dimension of a 2D ``(replicate, dp)`` mesh and replicates
     across the first, so every replica holds identical shards; Muon then runs
-    redundantly per replica and exchanges only within its ``dp`` group.
+    redundantly per replica and exchanges only within its ``dp`` group. The
+    2D ``(replicate, edp)`` expert mesh of MoE expert HSDP is rejected.
     """
     names = mesh.mesh_dim_names
     if mesh.ndim == 1 and names is not None and names[0] in {"dp", "edp"}:
@@ -125,7 +126,8 @@ class _FSDPStorageLayout:
         if shard_mesh is None:
             raise NotImplementedError(
                 f"Muon parameter {fqn!r} requires a one-dimensional dp or edp "
-                "FSDP mesh, or a two-dimensional (replicate, dp) HSDP mesh"
+                "FSDP mesh, or a two-dimensional (replicate, dp) HSDP mesh; "
+                "MoE expert HSDP is not supported"
             )
         if len(placements) != mesh.ndim or type(placements[-1]) is not Shard:
             raise NotImplementedError(

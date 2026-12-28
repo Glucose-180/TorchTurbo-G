@@ -25,6 +25,7 @@ from torchturbo.models.modules.attention.qk_clip import get_qk_clip_state
 from torchturbo.models.modules.attention.ulysses import TURBO_ULYSSES_ATTENTION
 from torchturbo.ops import OpDispatcher, registry
 from torchturbo.runtime.cpu import CpuRuntime
+from tests.engine.backends.fsdp2.mesh_stub import EXPERT_MESH_STUB, MESH_STUB
 
 
 def _attention(model_name: str) -> nn.Module:
@@ -72,7 +73,8 @@ def _prepare_optimizer(attention: nn.Module) -> torch.optim.Optimizer:
     backend = object.__new__(FSDP2Backend)
     backend._device_runtime = CpuRuntime()
     backend.fsdp_config = FSDPConfig()
-    backend._mesh = {"edp": object()}
+    backend._mesh = MESH_STUB
+    backend._expert_mesh = EXPERT_MESH_STUB
     backend._sp_group = None
     backend._sp_size = 1
     backend._sp_rank = 0

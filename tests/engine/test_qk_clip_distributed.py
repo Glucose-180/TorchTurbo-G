@@ -446,6 +446,8 @@ def test_nonfinite_grad_norm_stops_before_optimizer_and_qk_clip(
     backend = FSDP2Backend.__new__(FSDP2Backend)
     backend._device_runtime = CpuRuntime()
     backend._mesh = None
+    backend._world_mesh = None
+    backend._expert_mesh = None
     backend.fsdp_config = SimpleNamespace(
         cpu_offload=SimpleNamespace(enabled=full_offload, mode=CPUOffloadMode.FULL)
     )
@@ -486,6 +488,8 @@ def _run_nonfinite_checks(rank: int, world_size: int, init_file: str) -> None:
         backend = FSDP2Backend.__new__(FSDP2Backend)
         backend._device_runtime = CpuRuntime()
         backend._mesh = expert_mesh
+        backend._world_mesh = dense_mesh
+        backend._expert_mesh = expert_mesh["edp"]
         backend.gradient_scaling_factor = 1.0 / world_size
         for full_offload in (False, True):
             backend.fsdp_config = SimpleNamespace(

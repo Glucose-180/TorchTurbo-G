@@ -15,6 +15,7 @@ import torch.distributed as dist
 from torch.optim import Optimizer
 
 from ...base import BaseCheckpointManager
+from ..mesh import expert_fsdp_mesh
 from ....checkpoint.format import ComponentStatus
 from ....checkpoint.distributed import rank_zero_call
 from ....checkpoint.layout import sync_directory
@@ -63,14 +64,23 @@ class FSDP2CheckpointManager(BaseCheckpointManager):
         self._rank = rank
         self._mesh = mesh
         self._world_mesh = world_mesh
+        self._expert_mesh = expert_fsdp_mesh(mesh)
         self._device_runtime = device_runtime
         self._cpu_offload = cpu_offload
         self._require_optimizer_not_suspended = require_optimizer_not_suspended
         self._dcp = DcpCheckpoint(
             ep_rank=parallel_context["ep"]["ep_rank"],
             ep_size=parallel_context["ep"]["ep_size"],
-            edp_mesh=mesh["edp"],
+            edp_mesh=self._expert_mesh,
         )
+
+    def _require_1d_expert_mesh(self) -> None:
+        """Reject DCP I/O under MoE expert HSDP, which is unverified."""
+        if self._expert_mesh.ndim == 2:
+            raise NotImplementedError(
+                "MoE expert HSDP (hsdp_shard_size) does not support DCP "
+                "save/load yet"
+            )
 
     def native_model_dir(self, checkpoint_dir: str) -> str:
         return os.path.join(checkpoint_dir, MODEL_DCP_DIR)
@@ -295,9 +305,11 @@ class FSDP2CheckpointManager(BaseCheckpointManager):
         return full
 
     def save_native(self, model: nn.Module, output_dir: str) -> None:
+        self._require_1d_expert_mesh()
         self._dcp.save_model(model, output_dir)
 
     def load_native(self, model: nn.Module, checkpoint_dir: str) -> None:
+        self._require_1d_expert_mesh()
         self._dcp.load_model(model, checkpoint_dir)
 
     def save_optimizer(
@@ -306,6 +318,7 @@ class FSDP2CheckpointManager(BaseCheckpointManager):
         optimizer: Optimizer,
         output_dir: str,
     ) -> None:
+        self._require_1d_expert_mesh()
         self._dcp.save_optimizer(optimizer, model, output_dir)
 
     def load_optimizer(
@@ -314,6 +327,7 @@ class FSDP2CheckpointManager(BaseCheckpointManager):
         optimizer: Optimizer,
         checkpoint_dir: str,
     ) -> None:
+        self._require_1d_expert_mesh()
         self._dcp.load_optimizer(optimizer, model, checkpoint_dir)
 
     def _hf_loader(

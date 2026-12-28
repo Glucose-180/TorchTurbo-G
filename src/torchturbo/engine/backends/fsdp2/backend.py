@@ -53,6 +53,7 @@ from ...distributed import assert_finite, init_process_group_if_needed
 from ..base import BaseBackend
 from .checkpoint import FSDP2CheckpointManager
 from .config import CPUOffloadMode, FSDPConfig
+from .mesh import expert_fsdp_mesh
 from .optimizers.adamw import prepare_fsdp_adamw_optimizer
 from .optimizers.memory import OptimizerMemoryController
 from .prefetch import FSDPPrefetchManager
@@ -150,6 +151,9 @@ class FSDP2Backend(BaseBackend):
         self.rank = dist.get_rank()
         self._mesh: Any = None  # torch.distributed.device_mesh.DeviceMesh
         self._world_mesh: Any = None
+        # Mesh MoE experts are sharded on: the 1D edp dimension of _mesh for
+        # plain FSDP, or its 2D (replicate, edp) sub-mesh under HSDP.
+        self._expert_mesh: Any = None
         # Dense-parameter FSDP shard group (dp) and replica counts. Both are 1
         # shard group of world_size ranks for plain FSDP; HSDP splits it.
         self._dp_shard_size: int = 1
@@ -297,8 +301,11 @@ class FSDP2Backend(BaseBackend):
 
         Dense (non-MoE) parameters are sharded on ``self._world_mesh``: 1D
         over the world for plain FSDP, or 2D ``(replicate, dp)`` for HSDP when
-        ``hsdp_shard_size`` is set. MoE experts always use the 1D ``edp``
-        dimension of ``self._mesh``.
+        ``hsdp_shard_size`` is set. MoE experts use ``expert_fsdp_mesh``: the
+        1D ``edp`` dimension of the 2D ``(edp, ep)`` mesh for plain FSDP, or
+        the 2D ``(replicate, edp)`` sub-mesh of the 3D ``(replicate, edp, ep)``
+        mesh for HSDP, where ``(edp, ep)`` is the dense ``dp`` block split by
+        ``ep`` so both parameter kinds share the same rank blocks and replicas.
         """
         if self._mesh is not None:
             return self._mesh
@@ -318,14 +325,43 @@ class FSDP2Backend(BaseBackend):
 
         runtime = self.device_runtime
         self._init_world_mesh(world_size)
+        shard_size = self._dp_shard_size
+        if self._dp_replicate_size > 1 and shard_size % ep_size != 0:
+            raise ValueError(
+                f"hsdp_shard_size ({shard_size}) must be a multiple of ep_size "
+                f"({ep_size}) so the expert shard group fits in the dense "
+                "shard group"
+            )
         # MoE dispatch/combine all-to-all runs on the ep dimension; leave a
         # degenerate dimension (ep_size == 1) unmarked.
         dim_patterns = {"ep": CommPattern.ALL_TO_ALL} if ep_size > 1 else None
-        self._mesh = runtime.init_device_mesh(
-            (world_size // ep_size, ep_size),
-            mesh_dim_names=("edp", "ep"),
-            dim_patterns=dim_patterns,
-        )
+        if self._dp_replicate_size > 1:
+            expert_shard_size = shard_size // ep_size
+            # rank = replicate * shard_size + edp * ep_size + ep: the replicate
+            # groups are the dense ones and (edp, ep) is one dense dp block.
+            self._mesh = runtime.init_device_mesh(
+                (self._dp_replicate_size, expert_shard_size, ep_size),
+                mesh_dim_names=("replicate", "edp", "ep"),
+                dim_patterns=dim_patterns,
+            )
+            logger.info_rank0(
+                "Expert-parameter HSDP mesh: replicate=%d x edp=%d (ep=%d); "
+                "MoE experts are sharded over the %d ranks of each %d-rank "
+                "dense shard group that hold the same experts, and replicated "
+                "across groups like the dense parameters",
+                self._dp_replicate_size,
+                expert_shard_size,
+                ep_size,
+                expert_shard_size,
+                shard_size,
+            )
+        else:
+            self._mesh = runtime.init_device_mesh(
+                (world_size // ep_size, ep_size),
+                mesh_dim_names=("edp", "ep"),
+                dim_patterns=dim_patterns,
+            )
+        self._expert_mesh = expert_fsdp_mesh(self._mesh)
 
         logger.info_rank0("Created DeviceMesh")
 
@@ -341,7 +377,9 @@ class FSDP2Backend(BaseBackend):
         (shard) group is ``shard_size`` consecutive ranks, which torchrun
         keeps inside a node when the size matches the local world size.
         FSDP2 shards on the last mesh dimension, so dense parameters get the
-        ``(Replicate(), Shard(0))`` HSDP placement.
+        ``(Replicate(), Shard(0))`` HSDP placement. ``_init_mesh`` splits each
+        ``dp`` block into ``(edp, ep)`` so MoE experts get HSDP over the same
+        blocks and replicas.
         """
         shard_size = self.fsdp_config.hsdp_shard_size
         if shard_size is None:
@@ -366,7 +404,7 @@ class FSDP2Backend(BaseBackend):
         logger.info_rank0(
             "Dense-parameter HSDP mesh: replicate=%d x dp=%d (world=%d); "
             "dense parameters are sharded over %d consecutive ranks and "
-            "replicated across groups, MoE experts keep the edp mesh",
+            "replicated across groups",
             self._dp_replicate_size,
             shard_size,
             world_size,
@@ -378,14 +416,16 @@ class FSDP2Backend(BaseBackend):
     def _warn_if_hsdp_shard_group_spans_nodes(
         world_size: int, shard_size: int
     ) -> None:
-        """Warn when a dense shard group straddles a node boundary.
+        """Warn when an FSDP shard group is not confined to one node.
 
         torchrun assigns ranks to nodes contiguously and exports
-        ``LOCAL_WORLD_SIZE``. Shard groups are consecutive ranks, so they stay
-        node-local when ``shard_size`` divides or is a multiple of the local
-        world size. Straddling remains correct, but part of the FSDP
-        all-gather/reduce-scatter traffic then crosses nodes, which is what
-        HSDP is meant to avoid.
+        ``LOCAL_WORLD_SIZE``. A shard group is ``shard_size`` consecutive ranks
+        starting at a multiple of ``shard_size``, so it stays inside a node
+        only when ``shard_size`` divides the local world size. Otherwise the
+        ring keeps the same share of cross-node edges as plain FSDP (and adds
+        the replica gradient all-reduce), which is what HSDP is meant to
+        avoid. The expert shard group lives inside the same block, so it
+        follows the dense one. Larger groups remain correct, just not faster.
         """
         raw = os.environ.get("LOCAL_WORLD_SIZE")
         if not raw:
@@ -396,14 +436,25 @@ class FSDP2Backend(BaseBackend):
             return
         if local_world_size <= 0 or world_size % local_world_size != 0:
             return
-        if shard_size % local_world_size == 0 or local_world_size % shard_size == 0:
+        if local_world_size % shard_size == 0:
+            return
+        if shard_size % local_world_size == 0:
+            logger.warning_rank0(
+                "hsdp_shard_size=%d spans %d whole nodes (LOCAL_WORLD_SIZE=%d), "
+                "so the FSDP all-gather/reduce-scatter traffic crosses nodes "
+                "exactly as with plain FSDP and HSDP only adds the gradient "
+                "all-reduce across replica groups. Use the local world size to "
+                "keep every shard group inside one node.",
+                shard_size,
+                shard_size // local_world_size,
+                local_world_size,
+            )
             return
         logger.warning_rank0(
             "hsdp_shard_size=%d is neither a divisor nor a multiple of "
-            "LOCAL_WORLD_SIZE=%d, so every dense shard group spans a node "
-            "boundary and part of its FSDP all-gather/reduce-scatter traffic "
-            "crosses nodes. Prefer the local world size or one of its "
-            "divisors/multiples.",
+            "LOCAL_WORLD_SIZE=%d, so every shard group spans a node boundary "
+            "and part of its FSDP all-gather/reduce-scatter traffic crosses "
+            "nodes. Prefer the local world size or one of its divisors.",
             shard_size,
             local_world_size,
         )
@@ -615,6 +666,10 @@ class FSDP2Backend(BaseBackend):
         self.parallel_plan = plan
 
         self._init_mesh(plan)
+        if peft_config is not None and self._mesh is not None and self._mesh.ndim == 3:
+            raise NotImplementedError(
+                "LoRA/PEFT is not supported together with hsdp_shard_size yet"
+            )
 
         # Module replacement only uses the model-default plan. User overrides
         # are applied after the model structure is fixed.
@@ -1483,6 +1538,10 @@ class FSDP2Backend(BaseBackend):
                 mesh_dim = spec.placement.mesh_dim
                 if mesh_dim is None or mesh_dim == "world":
                     target_mesh = self._world_mesh
+                elif mesh_dim == "edp":
+                    # The plan names the expert dimension; under HSDP that is
+                    # the 2D (replicate, edp) sub-mesh, not self._mesh["edp"].
+                    target_mesh = self._expert_mesh
                 else:
                     target_mesh = self._mesh[mesh_dim]
             else:
@@ -1647,6 +1706,8 @@ class FSDP2Backend(BaseBackend):
         elif isinstance(plan, MuonPlan):
             from .optimizers import prepare_fsdp_muon_optimizers
 
+            # MoE expert HSDP is rejected per parameter by the Muon storage
+            # layout: its 2D (replicate, edp) mesh has no supported shard group.
             offload = self.fsdp_config.cpu_offload
             optimizers_by_name = prepare_fsdp_muon_optimizers(
                 plan,
@@ -1702,7 +1763,7 @@ class FSDP2Backend(BaseBackend):
     ) -> list[dict[str, Any]]:
         """Split native optimizer groups by FSDP mesh topology."""
         optimizer_params = []
-        edp = self._mesh["edp"]
+        expert_mesh = self._expert_mesh
         for param_group in param_groups:
             group_options = {
                 key: value
@@ -1718,7 +1779,7 @@ class FSDP2Backend(BaseBackend):
                 if not param.requires_grad:
                     continue
                 if isinstance(param, DTensor):
-                    if param.device_mesh == edp:
+                    if param.device_mesh == expert_mesh:
                         key = "moe"
                     else:
                         key = "dense"
@@ -1756,9 +1817,11 @@ class FSDP2Backend(BaseBackend):
 
         # Expert and dense shards reduce over different groups, so they keep
         # separate accumulators. Expert shards are unique per rank (edp x ep)
-        # and reduce over the world. Dense shards are unique within one FSDP
-        # shard group; under HSDP every replicate group holds the same shards,
-        # so only the dp group may contribute (the world for plain FSDP).
+        # and reduce over the world; under expert HSDP they are replicated
+        # across replica groups, so the edp and ep dims are reduced instead.
+        # Dense shards are unique within one FSDP shard group; under HSDP every
+        # replicate group holds the same shards, so only the dp group may
+        # contribute (the world for plain FSDP).
         moe_acc = torch.zeros((), device=reduce_device, dtype=torch.float32)
         dense_acc = torch.zeros((), device=reduce_device, dtype=torch.float32)
         for chunk in self._iter_offloaded_chunks(moe_params):
@@ -1791,7 +1854,12 @@ class FSDP2Backend(BaseBackend):
         else:
             local_norm = (moe_acc + dense_acc).clone()
             reduce_op = dist.ReduceOp.SUM
-        dist.all_reduce(moe_acc, op=reduce_op, group=dist.group.WORLD)
+        if self._expert_mesh is not None and self._expert_mesh.ndim == 2:
+            # edp then ep covers exactly one replica plane's unique expert shards.
+            dist.all_reduce(moe_acc, op=reduce_op, group=self._mesh["edp"].get_group())
+            dist.all_reduce(moe_acc, op=reduce_op, group=self._mesh["ep"].get_group())
+        else:
+            dist.all_reduce(moe_acc, op=reduce_op, group=dist.group.WORLD)
         dist.all_reduce(dense_acc, op=reduce_op, group=self._dense_grad_reduce_group())
         if norm_type == float("inf"):
             acc = torch.maximum(moe_acc, dense_acc)
@@ -1869,13 +1937,13 @@ class FSDP2Backend(BaseBackend):
         # not DTensors; they must be handled separately to avoid mixed-type errors.
         ignored_params = []
         ignored_grads = []
-        edp = self._mesh["edp"] if self._mesh is not None else None
+        expert_mesh = self._expert_mesh
 
         for param in parameters:
             # Skip parameters without gradients to ensure correctness.
             if param.grad is not None:
                 if hasattr(param, "device_mesh"):
-                    if edp is not None and param.device_mesh == edp:
+                    if expert_mesh is not None and param.device_mesh == expert_mesh:
                         moe_params.append(param)
                         moe_grads.append(param.grad)
                     else:
@@ -2346,7 +2414,7 @@ class FSDP2Backend(BaseBackend):
         if len(params) < 1:
             return
 
-        assert params[0].device_mesh == self._mesh["edp"]
+        assert params[0].device_mesh == self._expert_mesh
         grads = [p.grad for p in params]
         torch._foreach_mul_(grads, self.gradient_scaling_factor)
 
@@ -2356,10 +2424,17 @@ class FSDP2Backend(BaseBackend):
             if self._dp_replicate_size > 1
             else ""
         )
+        expert_hsdp = ""
+        if self._expert_mesh is not None and self._expert_mesh.ndim == 2:
+            # self._expert_mesh is (replicate, edp).
+            expert_hsdp = (
+                f", expert_hsdp={self._expert_mesh.size(1)}"
+                f"x{self._expert_mesh.size(0)}"
+            )
         return (
             f"<FSDP2Backend(mp={self.mixed_precision.value}, "
             f"strategy={self.sharding_strategy.value}, "
-            f"reshard={self.reshard_after_forward}{hsdp})>"
+            f"reshard={self.reshard_after_forward}{hsdp}{expert_hsdp})>"
         )
 
 

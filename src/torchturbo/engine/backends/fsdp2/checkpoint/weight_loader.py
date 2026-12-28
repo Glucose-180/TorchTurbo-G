@@ -26,6 +26,7 @@ from torchturbo.logging import get_logger
 from torchturbo.models.modules.cpu_resident import (
     CPUResidentParameter,
 )
+from ..mesh import expert_fsdp_mesh
 
 logger = get_logger(__name__)
 
@@ -100,11 +101,25 @@ class DistParamLoader:
         self.ep_rank = dist.get_rank(group=self.ep_group)
         self.ep_world_size = dist.get_world_size(group=self.ep_group)
 
-        # EDP topology (mirrors weight_saver)
-        self.edp_group = mesh["edp"].get_group()
-        self.edp_rank = mesh["edp"].get_local_rank()
+        # EDP topology (mirrors weight_saver). Owners rotate over the ranks that
+        # hold the same experts and broadcast within them: the whole edp line,
+        # or its replica plane (replicate x edp) under expert HSDP.
+        self.expert_mesh = expert_fsdp_mesh(mesh)
         current_ep_idx = mesh.get_local_rank("ep")
-        self.edp_ranks = mesh.mesh[:, current_ep_idx].tolist()
+        self.edp_ranks = mesh.mesh[..., current_ep_idx].flatten().tolist()
+        if self.expert_mesh.ndim == 1:
+            self.edp_group = self.expert_mesh.get_group()
+        else:
+            # The replica plane is not a single mesh dimension, so its group is
+            # created here; every rank must create all planes in the same order.
+            self.edp_group = None
+            for ep_idx in range(self.ep_world_size):
+                group = self.device_runtime.new_process_group(
+                    self.mesh.mesh[..., ep_idx].flatten().tolist()
+                )
+                if ep_idx == current_ep_idx:
+                    self.edp_group = group
+        self.edp_rank = mesh["edp"].get_local_rank()
 
         self.param_converter = weight_converter
         self.moe_config = self.param_converter.moe_config
@@ -401,7 +416,7 @@ class DistParamLoader:
                 tensor, self.local_sd, name
             )
 
-        return tensor, self.mesh["edp"], self.edp_group, owner
+        return tensor, self.expert_mesh, self.edp_group, owner
 
     def _prepare_lora(self, clean_name, param):
         """Prepare a LoRA adapter tensor for broadcast.

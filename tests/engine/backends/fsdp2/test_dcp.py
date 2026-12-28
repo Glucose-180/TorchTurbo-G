@@ -16,6 +16,7 @@ from torchturbo.engine.backends.fsdp2.checkpoint.dcp import DcpCheckpoint
 from torchturbo.engine.backends.fsdp2.config import FSDPConfig
 from torchturbo.engine.optimizers import OptimizerClassPlan
 from torchturbo.runtime.cpu import CpuRuntime
+from tests.engine.backends.fsdp2.mesh_stub import EXPERT_MESH_STUB, MESH_STUB
 
 
 def _checkpoint() -> DcpCheckpoint:
@@ -121,7 +122,8 @@ def test_load_adamw_checkpoint_without_parameter_names(tmp_path):
     backend = FSDP2Backend.__new__(FSDP2Backend)
     backend._device_runtime = CpuRuntime()
     backend.fsdp_config = FSDPConfig()
-    backend._mesh = {"edp": object()}
+    backend._mesh = MESH_STUB
+    backend._expert_mesh = EXPERT_MESH_STUB
     resumed_optimizer = backend.prepare_optimizer(plan)
 
     checkpoint.load_model(resumed_model, model_dir)

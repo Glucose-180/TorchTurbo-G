@@ -27,6 +27,7 @@ from torchturbo.engine.backends.fsdp2.optimizers.adamw import (
 from torchturbo.engine.optimizers import OptimizerClassPlan
 from torchturbo.runtime import TurboDevice
 from torchturbo.runtime.cpu import CpuRuntime
+from tests.engine.backends.fsdp2.mesh_stub import EXPERT_MESH_STUB, MESH_STUB
 
 
 class SyncRuntime(CpuRuntime):
@@ -329,7 +330,8 @@ def test_prepare_optimizer_rejects_unsupported_optimizer():
         )
     )
     backend._device_runtime = CpuRuntime()
-    backend._mesh = {"edp": object()}
+    backend._mesh = MESH_STUB
+    backend._expert_mesh = EXPERT_MESH_STUB
     plan = OptimizerClassPlan(
         torch.nn.Linear(1, 1),
         torch.optim.SGD,
@@ -350,7 +352,8 @@ def test_prepare_optimizer_builds_adamw_swap():
         )
     )
     backend._device_runtime = SyncRuntime()
-    backend._mesh = {"edp": object()}
+    backend._mesh = MESH_STUB
+    backend._expert_mesh = EXPERT_MESH_STUB
     model = torch.nn.Linear(1, 1)
     plan = OptimizerClassPlan(
         model,
@@ -376,7 +379,8 @@ def test_prepare_optimizer_builds_host_update_adamw():
         )
     )
     backend._device_runtime = SyncRuntime()
-    backend._mesh = {"edp": object()}
+    backend._mesh = MESH_STUB
+    backend._expert_mesh = EXPERT_MESH_STUB
     plan = OptimizerClassPlan(
         torch.nn.Linear(1, 1),
         torch.optim.AdamW,
@@ -396,7 +400,8 @@ def test_prepare_optimizer_keeps_original_class_without_optimizer_offload():
         cpu_offload=CPUOffloadConfig(enabled=True, mode="full")
     )
     backend._device_runtime = SyncRuntime()
-    backend._mesh = {"edp": object()}
+    backend._mesh = MESH_STUB
+    backend._expert_mesh = EXPERT_MESH_STUB
     plan = OptimizerClassPlan(
         torch.nn.Linear(1, 1),
         torch.optim.AdamW,

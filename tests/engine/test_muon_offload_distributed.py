@@ -18,6 +18,7 @@ from torchturbo.engine.config import MuonOptimizerConfig
 from torchturbo.engine.optimizers import MuonPlan, MuonRecipe, OptimizersContainer
 from torchturbo.runtime import get_device_runtime
 from torchturbo.utils.torch_utils import torch_version
+from tests.engine.backends.fsdp2.mesh_stub import EXPERT_MESH_STUB, MESH_STUB
 
 
 def _device_count():
@@ -55,7 +56,8 @@ def _run(rank, init_file, mode, fraction, overlap, dual_backend):
         fully_shard(model, mesh=mesh, **kwargs)
         backend = object.__new__(FSDP2Backend)
         backend._device_runtime = runtime
-        backend._mesh = {"edp": object()}
+        backend._mesh = MESH_STUB
+        backend._expert_mesh = EXPERT_MESH_STUB
         backend.fsdp_config = FSDPConfig(
             cpu_offload=CPUOffloadConfig(
                 enabled=mode is not None,

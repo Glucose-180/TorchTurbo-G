@@ -120,14 +120,17 @@ class FSDPConfig:
         Same as ``forward_prefetch_depth`` but for the backward pass. Only takes
         effect when ``prefetch_direction`` is ``FORWARD_BACKWARD``.
     hsdp_shard_size:
-        FSDP shard group size for dense (non-MoE) parameters, i.e. HSDP.
-        ``None`` (default) keeps plain FSDP over the whole world. Any other
-        value must divide the world size: ranks form a ``(replicate, dp)``
-        mesh where dense parameters are sharded over ``hsdp_shard_size``
+        FSDP shard group size in consecutive ranks, i.e. HSDP. ``None``
+        (default) keeps plain FSDP over the whole world. Any other value must
+        divide the world size and, when ``ep_size > 1``, be a multiple of
+        ``ep_size``: dense parameters are sharded over ``hsdp_shard_size``
         consecutive ranks (FSDP all-gather/reduce-scatter) and replicated
-        across the remaining groups (one gradient all-reduce per step). MoE
-        experts stay on the ``edp`` mesh regardless. Typically the number of
-        devices per node, or a multiple of it.
+        across the remaining groups (one gradient all-reduce per step); MoE
+        experts are sharded over the ``hsdp_shard_size // ep_size`` ranks of
+        that group which hold the same experts and replicated across the same
+        groups. Typically the number of devices per node: a shard group spans
+        whole nodes when larger, which keeps the cross-node traffic of plain
+        FSDP and only adds the replica gradient all-reduce.
     """
 
     sharding_strategy: ShardingStrategy = ShardingStrategy.FULL_SHARD
