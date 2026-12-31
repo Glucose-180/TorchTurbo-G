@@ -1,0 +1,39 @@
+tests/unit_tests/engine/backends/fsdp2/test_mtp_loss.py
+  s_2303fb186a3407::t_ebf35bc08e6300 105-106,148-149,196-197,232-233,254,260
+tests/unit_tests/engine/backends/fsdp2/test_mtp_grad_distributed.py
+  s_2303fb186a3407::t_3b2ea2d47236d0 43-45,90-92
+tests/unit_tests/models/bailing_moe_v3_vl/test_model.py
+  s_2303fb186a3407::t_f5cbc10b959b67 719-721
+tests/unit_tests/models/qwen4_exp/test_mtp.py
+  s_2303fb186a3407::t_d41472aee0f540 418-419,484-485
+tests/unit_tests/models/deepseek_v4/test_mtp.py
+  s_2303fb186a3407::t_75882b6ab27c6c 296-297
+tests/unit_tests/models/qwen3_5/test_mtp.py
+  s_2303fb186a3407::t_d5eae92fa20780 166-167,191-194
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "96478447de236563ccfc950ea6b1edffa6ca1d73",
+  "prompts": {},
+  "sessions": {
+    "s_2303fb186a3407": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1be33-61e9-7a51-8b79-fc53aa01fc95",
+        "model": "glm-5.4"
+      },
+      "human_author": "Glucose-180 <Glucose180@163.com>"
+    }
+  },
+  "trace_turns": {
+    "t_3b2ea2d47236d0": 70,
+    "t_3ec03828bcb797": 70,
+    "t_4b213dd5b63ebb": 69,
+    "t_75882b6ab27c6c": 70,
+    "t_d41472aee0f540": 70,
+    "t_d5eae92fa20780": 70,
+    "t_ebf35bc08e6300": 70,
+    "t_f5cbc10b959b67": 70
+  }
+}

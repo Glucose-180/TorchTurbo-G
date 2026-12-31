@@ -1,0 +1,125 @@
+tests/unit_tests/models/bailing_moe_v3_vl/test_model.py
+  s_2303fb186a3407::t_f7f063b07e20db 720
+tests/unit_tests/models/deepseek_v4/test_mtp.py
+  s_2303fb186a3407::t_f7f063b07e20db 296
+src/torchturbo/models/base.py
+  s_2303fb186a3407::t_a45360ca37f865 139-143
+src/torchturbo/engine/checkpoint/metadata.py
+  s_2303fb186a3407::t_37313364557e60 59,66-69,80
+src/torchturbo/engine/checkpoint/coordinator.py
+  s_2303fb186a3407::t_d3595fc1176342 88-93
+tests/unit_tests/scripts/test_dcp_to_hf.py
+  s_2303fb186a3407::t_9ceb482e0c0cd0 113-115
+src/torchturbo/engine/backends/base.py
+  s_2303fb186a3407::t_0617b3162d5f35 139,142,148-151,157-158,162,169,172,177-178
+src/torchturbo/engine/utils.py
+  s_2303fb186a3407::t_9b45158ad9bde4 52-102
+tests/unit_tests/engine/backends/fsdp2/test_mtp_grad_distributed.py
+  s_2303fb186a3407::t_0caffdb819826f 43,90
+tests/unit_tests/models/qwen3_5/test_vision_balance.py
+  s_2303fb186a3407::t_68959c3b246942 63,65-68
+tests/unit_tests/engine/test_qk_clip_distributed.py
+  s_2303fb186a3407::t_0caffdb819826f 815
+tests/unit_tests/models/qwen3_5/test_mtp.py
+  s_2303fb186a3407::t_f7f063b07e20db 166,191,193
+  s_2303fb186a3407::t_869e21fed32061 90
+tests/unit_tests/models/qwen4_exp/test_mtp.py
+  s_2303fb186a3407::t_869e21fed32061 408
+  s_2303fb186a3407::t_f7f063b07e20db 418,484
+tests/unit_tests/engine/test_utils.py
+  s_2303fb186a3407::t_9ceb482e0c0cd0 8,89-142
+tests/unit_tests/parallel/test_fsdp_plan.py
+  s_2303fb186a3407::t_29128b9612f4dc 245-250,254-257,259-262
+  s_2303fb186a3407::t_3788f33a8e7db4 30,113-117,132-134,195-199,202-211,213-244,251-253,258,263-282
+  s_2303fb186a3407::t_0bf2185ee4203f 212
+src/torchturbo/parallel/fsdp.py
+  s_2303fb186a3407::t_75d7a32da0cfb4 43-49,75-76,78-79,81-82,85,89-90,98-100,102,123-150,152-180
+  s_2303fb186a3407::t_be3c8ea4ae6800 237-240,243,253-254,257
+tests/unit_tests/engine/backends/fsdp2/test_checkpoint_manager.py
+  s_2303fb186a3407::t_e23113a60f037a 455-456
+tests/unit_tests/engine/backends/fsdp2/test_mtp_loss.py
+  s_2303fb186a3407::t_869e21fed32061 127
+  s_2303fb186a3407::t_f7f063b07e20db 105,148,196-197,232,254
+tests/unit_tests/engine/test_checkpoint_metadata.py
+  s_2303fb186a3407::t_9ceb482e0c0cd0 35-37
+src/torchturbo/engine/core.py
+  s_2303fb186a3407::t_5c340ea7d0c3bd 819-820
+  s_2303fb186a3407::t_a03420a67fbe18 370-377,379,381-382,389-391,394-395,813-818
+  s_2303fb186a3407::t_bd7210f3169cc1 21
+tests/unit_tests/models/test_moe_adapter_config.py
+  s_2303fb186a3407::t_0caffdb819826f 154
+tests/unit_tests/engine/test_engine_config_loading.py
+  s_2303fb186a3407::t_12e80cc9dfab39 94-101,104-106,114-118,1113-1116,1118-1131,1353-1354,1356-1357
+tests/unit_tests/engine/test_core.py
+  s_2303fb186a3407::t_e6367dbc559216 170-171,176,446,451-452,485,536,573,592,1270,1397,1407
+  s_2303fb186a3407::t_650c4d32033027 483
+tests/unit_tests/engine/backends/fsdp2/test_backend_plan.py
+  s_2303fb186a3407::t_e008959b4411ca 231,234-235,239-240
+  s_2303fb186a3407::t_0caffdb819826f 17,79,106-107,149,166-167,181-184,201,208-210,212-230,232-233,236-238,244-269,280,1509-1547,1550-1551,1554,1567
+  s_2303fb186a3407::t_2f3fdd8d4e4e92 1548-1549,1552-1553,1555-1566,1568-1569
+tests/unit_tests/engine/backends/fsdp2/test_input_preparation.py
+  s_2303fb186a3407::t_0caffdb819826f 173,181
+src/torchturbo/engine/backends/fsdp2/backend.py
+  s_2303fb186a3407::t_faf650143fe3c5 391-392,400-404,408-409,411-412,414-416,418,423-424,428-429,431,434-461,463-465,468
+  s_2303fb186a3407::t_a1cdc2f431cb9a 496,499,505-513,515,517-521,525,555-556,558-563,565,569,574,576,602,608
+  s_2303fb186a3407::t_3e12711923e032 410,413,417,425-427,430
+  s_2303fb186a3407::t_a73a1ddaa20ffb 330-332
+  s_2303fb186a3407::t_2be7cc8c616be8 353-356
+  s_2303fb186a3407::t_894e13e76c762c 13,32,62-83
+  s_2303fb186a3407::t_2707a20123ee81 951
+  s_2303fb186a3407::t_13d0fdfcc5d265 292-293
+  s_2303fb186a3407::t_fb818e398a8b32 948-950,953,956,1019-1041,1056,1068,1097,1104
+  s_2303fb186a3407::t_9da5381ca5e124 84
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "73e268676fd6b92651e4e8c78a663c0ec70498be",
+  "prompts": {},
+  "sessions": {
+    "s_2303fb186a3407": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1be33-61e9-7a51-8b79-fc53aa01fc95",
+        "model": "glm-5.4"
+      },
+      "human_author": "Glucose-180 <Glucose180@163.com>"
+    }
+  },
+  "trace_turns": {
+    "t_0617b3162d5f35": 72,
+    "t_0bf2185ee4203f": 72,
+    "t_0caffdb819826f": 72,
+    "t_12e80cc9dfab39": 72,
+    "t_13d0fdfcc5d265": 72,
+    "t_2707a20123ee81": 72,
+    "t_27e1166eb9464c": 72,
+    "t_29128b9612f4dc": 72,
+    "t_2be7cc8c616be8": 72,
+    "t_37313364557e60": 72,
+    "t_3788f33a8e7db4": 72,
+    "t_3e12711923e032": 73,
+    "t_5c340ea7d0c3bd": 72,
+    "t_650c4d32033027": 72,
+    "t_68959c3b246942": 72,
+    "t_75d7a32da0cfb4": 72,
+    "t_869e21fed32061": 72,
+    "t_894e13e76c762c": 72,
+    "t_9b45158ad9bde4": 72,
+    "t_9ceb482e0c0cd0": 72,
+    "t_a03420a67fbe18": 72,
+    "t_a1cdc2f431cb9a": 72,
+    "t_a45360ca37f865": 72,
+    "t_a73a1ddaa20ffb": 72,
+    "t_bd3dc1b711e766": 72,
+    "t_bd7210f3169cc1": 72,
+    "t_be3c8ea4ae6800": 72,
+    "t_d3595fc1176342": 72,
+    "t_e008959b4411ca": 72,
+    "t_e23113a60f037a": 72,
+    "t_e6367dbc559216": 72,
+    "t_f7f063b07e20db": 72,
+    "t_faf650143fe3c5": 72,
+    "t_fb818e398a8b32": 72
+  }
+}

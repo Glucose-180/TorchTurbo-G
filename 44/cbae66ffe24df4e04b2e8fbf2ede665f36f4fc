@@ -1,0 +1,112 @@
+src/torchturbo/engine/backends/fsdp2/checkpoint/manager.py
+  s_b6fd4041cd5536::t_c5c31dcc86dd35 18
+  s_b6fd4041cd5536::t_897eb8daade99e 67,74,77-84,308,312,321,330
+tests/engine/backends/fsdp2/test_backend_plan.py
+  s_b6fd4041cd5536::t_0f3e9ce7b1dc98 67-68
+  s_b6fd4041cd5536::t_d9b4f31d0524eb 253
+src/torchturbo/engine/backends/fsdp2/optimizers/muon.py
+  s_b6fd4041cd5536::t_d300d6391ca739 95-96,129-130
+src/torchturbo/engine/backends/fsdp2/checkpoint/weight_saver.py
+  s_b6fd4041cd5536::t_01cbd6e247e494 107-109
+tests/engine/backends/fsdp2/test_dcp.py
+  s_b6fd4041cd5536::t_0f3e9ce7b1dc98 19,125-126
+tests/engine/backends/fsdp2/test_checkpoint_manager.py
+  s_b6fd4041cd5536::t_0f3e9ce7b1dc98 23,76,158,208
+tests/engine/backends/fsdp2/test_hsdp_mesh.py
+  s_b6fd4041cd5536::t_e17bf7d978ad4f 187-195,211-216,218,235
+  s_b6fd4041cd5536::t_879b2ebebcd80d 198
+  s_b6fd4041cd5536::t_9bccecc9e9927c 1-8
+  s_b6fd4041cd5536::t_a05f435e4dd137 383-384,386-388
+tests/models/test_qk_clip_wiring.py
+  s_b6fd4041cd5536::t_d300d6391ca739 28,76-77
+tests/engine/backends/fsdp2/mesh_stub.py
+  s_b6fd4041cd5536::t_0f3e9ce7b1dc98 1-13
+tests/engine/test_muon_optimizer.py
+  s_b6fd4041cd5536::t_d300d6391ca739 41,3515-3516,3551-3552,3603-3604,3630-3631,3652-3653,3691-3692
+tests/engine/test_muon_offload_distributed.py
+  s_b6fd4041cd5536::t_d300d6391ca739 21,59-60
+src/torchturbo/engine/backends/fsdp2/checkpoint/weight_loader.py
+  s_b6fd4041cd5536::t_4a194c40ef33f9 29,104-107,109-122,419
+scripts/runs/config_example.yaml
+  s_b6fd4041cd5536::t_2717b0ee90c10d 58-63
+tests/engine/backends/fsdp2/test_expert_hsdp_mesh.py
+  s_b6fd4041cd5536::t_fc167c6dc47801 102,104-105,145-147,150-151,155-162,164-171,177,180,193-194,198,211,213-214,216,225,233,256
+  s_b6fd4041cd5536::t_879b2ebebcd80d 107,172-176,179,182-192,239-248
+  s_b6fd4041cd5536::t_bd249d8d28a71a 1-101,103,106,108-111,115-144,148-149,152-154,163,178,181,195-197,199-210,212,215,217-224,226-232,234-238,249-255,257-307
+  s_b6fd4041cd5536::t_d300d6391ca739 112-114
+tests/engine/test_qk_clip_plan.py
+  s_b6fd4041cd5536::t_d300d6391ca739 229-230
+src/torchturbo/engine/backends/fsdp2/mesh.py
+  s_b6fd4041cd5536::t_104d402783816a 1-19
+src/torchturbo/engine/args.py
+  s_b6fd4041cd5536::t_e8a2f7f9a1e499 447-452
+  s_b6fd4041cd5536::t_2717b0ee90c10d 453-455
+src/torchturbo/engine/backends/fsdp2/config.py
+  s_b6fd4041cd5536::t_2717b0ee90c10d 131-133
+  s_b6fd4041cd5536::t_a4ea39659edbbf 123-126,128-130
+src/torchturbo/engine/backends/fsdp2/backend.py
+  s_b6fd4041cd5536::t_816074c7b25b20 2427-2428,2430,2433,2437
+  s_b6fd4041cd5536::t_12ddc255661046 2429,2431-2432
+  s_b6fd4041cd5536::t_902d8b643d062a 1541-1544,1766,1782,1940,1946,2417
+  s_b6fd4041cd5536::t_f5bab2956e9c75 304-308,328-334,338-364
+  s_b6fd4041cd5536::t_d300d6391ca739 1709-1710
+  s_b6fd4041cd5536::t_644dc87e034206 56,154-156,669-672
+  s_b6fd4041cd5536::t_eca604c52c4f3c 419,422-428,439-451,457
+  s_b6fd4041cd5536::t_e53059e30d964e 380-382,407,455-456
+  s_b6fd4041cd5536::t_0f3e9ce7b1dc98 1820-1824,1857-1862
+tests/engine/backends/fsdp2/test_cpu_offload_optimizer.py
+  s_b6fd4041cd5536::t_0f3e9ce7b1dc98 30,333-334,355-356,382-383,403-404
+tests/engine/test_qk_clip_distributed.py
+  s_b6fd4041cd5536::t_9bc14ca05eb34f 449,491-492
+  s_b6fd4041cd5536::t_d300d6391ca739 450
+tests/engine/backends/fsdp2/test_optimizer_memory.py
+  s_b6fd4041cd5536::t_0f3e9ce7b1dc98 32,64-65
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "44cbae66ffe24df4e04b2e8fbf2ede665f36f4fc",
+  "prompts": {},
+  "sessions": {
+    "s_b6fd4041cd5536": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29d1f-3fd0-7740-b8d1-8b542842b796",
+        "model": "glm-5.4"
+      },
+      "human_author": "Glucose-180 <Glucose180@163.com>"
+    }
+  },
+  "trace_turns": {
+    "t_01cbd6e247e494": 33,
+    "t_0d45c607b95775": 33,
+    "t_0f3e9ce7b1dc98": 33,
+    "t_104d402783816a": 33,
+    "t_12ddc255661046": 33,
+    "t_1bf9a47a56d2ee": 33,
+    "t_2717b0ee90c10d": 35,
+    "t_4a194c40ef33f9": 33,
+    "t_644dc87e034206": 33,
+    "t_7de48b0b8d84ed": 33,
+    "t_816074c7b25b20": 33,
+    "t_879b2ebebcd80d": 33,
+    "t_897eb8daade99e": 33,
+    "t_902d8b643d062a": 33,
+    "t_9bc14ca05eb34f": 33,
+    "t_9bccecc9e9927c": 33,
+    "t_a05f435e4dd137": 35,
+    "t_a4ea39659edbbf": 33,
+    "t_b501ef19ef1104": 33,
+    "t_bab48822fbe1a5": 33,
+    "t_bd249d8d28a71a": 33,
+    "t_c5c31dcc86dd35": 33,
+    "t_d300d6391ca739": 33,
+    "t_db23e960b08536": 33,
+    "t_e17bf7d978ad4f": 33,
+    "t_e53059e30d964e": 33,
+    "t_e8a2f7f9a1e499": 33,
+    "t_eca604c52c4f3c": 35,
+    "t_f5bab2956e9c75": 33,
+    "t_fc167c6dc47801": 33
+  }
+}
