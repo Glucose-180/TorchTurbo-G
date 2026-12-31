@@ -1,0 +1,66 @@
+src/torchturbo/engine/config.py
+  s_2303fb186a3407::t_52ea46c1a73c64 788,790-795,805,1229
+tests/unit_tests/models/qwen3_5/test_mtp.py
+  s_2303fb186a3407::t_028b8a89bf7d73 166,191,193
+tests/unit_tests/engine/backends/fsdp2/test_mtp_loss.py
+  s_2303fb186a3407::t_028b8a89bf7d73 105,148,196,232,256
+src/torchturbo/engine/core.py
+  s_2303fb186a3407::t_6a3a75313ba5fd 818-833,836-837
+  s_2303fb186a3407::t_f5c4b132be8285 834-835
+tests/unit_tests/adapters/msswift/test_config.py
+  s_2303fb186a3407::t_da5032fbed8db1 299,302-304,700,708
+tests/unit_tests/engine/backends/fsdp2/test_backend_plan.py
+  s_2303fb186a3407::t_028b8a89bf7d73 106-108,267,291
+  s_2303fb186a3407::t_da5032fbed8db1 233,243-251
+  s_2303fb186a3407::t_79975bb20ab55a 252-253
+tests/unit_tests/engine/test_engine_config_loading.py
+  s_2303fb186a3407::t_f5c4b132be8285 1141,1143
+  s_2303fb186a3407::t_da5032fbed8db1 413-414,1119-1140,1142,1144-1146
+  s_2303fb186a3407::t_83d8ec341bc10c 1147-1148
+src/torchturbo/parallel/fsdp.py
+  s_2303fb186a3407::t_221dd811d356d9 182-183,185,193-194,225-230,247
+tests/unit_tests/engine/test_core.py
+  s_2303fb186a3407::t_028b8a89bf7d73 171,573,592,1270,1397,1407
+tests/unit_tests/models/bailing_moe_v3_vl/test_model.py
+  s_2303fb186a3407::t_028b8a89bf7d73 720
+src/torchturbo/engine/backends/fsdp2/backend.py
+  s_2303fb186a3407::t_6373be3284db5f 75-79,504-505,511
+tests/unit_tests/models/deepseek_v4/test_mtp.py
+  s_2303fb186a3407::t_028b8a89bf7d73 296
+src/torchturbo/engine/backends/base.py
+  s_2303fb186a3407::t_3751f3c1024410 145-146,150-151,162
+tests/unit_tests/models/qwen4_exp/test_mtp.py
+  s_2303fb186a3407::t_028b8a89bf7d73 418,484
+tests/unit_tests/engine/backends/fsdp2/test_input_preparation.py
+  s_2303fb186a3407::t_028b8a89bf7d73 181
+tests/unit_tests/engine/backends/fsdp2/test_mtp_grad_distributed.py
+  s_2303fb186a3407::t_028b8a89bf7d73 43,90-92
+tests/unit_tests/parallel/test_fsdp_plan.py
+  s_2303fb186a3407::t_da5032fbed8db1 105-112
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "b39ffee27a73bc7f3ea0c71dcd92af14e0363b1b",
+  "prompts": {},
+  "sessions": {
+    "s_2303fb186a3407": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1be33-61e9-7a51-8b79-fc53aa01fc95",
+        "model": "glm-5.4"
+      },
+      "human_author": "Glucose-180 <Glucose180@163.com>"
+    }
+  },
+  "trace_turns": {
+    "t_028b8a89bf7d73": 1,
+    "t_221dd811d356d9": 1,
+    "t_3751f3c1024410": 1,
+    "t_52ea46c1a73c64": 1,
+    "t_6373be3284db5f": 1,
+    "t_6a3a75313ba5fd": 1,
+    "t_da5032fbed8db1": 1,
+    "t_f5c4b132be8285": 1
+  }
+}
